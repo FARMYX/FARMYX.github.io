@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PANADERIA</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+body { font-family: 'Anton', sans-serif; margin:0; background:#fff8f0; color:#333; }
+header { background: linear-gradient(90deg, #f9a825, #ffcc80); padding:25px 0; text-align:center; font-size:2.2em; font-weight:600; color:#fff; letter-spacing:2px; }
+h2 { font-family: 'Audiowide', sans-serif; color:#f57c00; margin:20px; text-align:center; }
+button { cursor:pointer; }
+.carousel { display:flex; gap:20px; overflow-x:auto; padding:0 20px 20px; scroll-behavior:smooth; }
+.carousel::-webkit-scrollbar { height:8px; }
+.carousel::-webkit-scrollbar-thumb { background-color:#f57c00; border-radius:10px; }
+.card { background:#fff; border-radius:15px; box-shadow:0 5px 15px rgba(0,0,0,0.1); flex:0 0 220px; position:relative; cursor:pointer; transition:transform 0.3s; padding-bottom:10px; }
+.card:hover { transform:translateY(-10px); }
+.card img { width:100%; height:180px; border-top-left-radius:15px; border-top-right-radius:15px; object-fit:cover; }
+.card h4 { margin:10px 0 5px 0; text-align:center; color:#f57c00; }
+.card p.price { text-align:center; font-weight:bold; color:#f57c00; margin:5px 0; }
+.card p.stock { text-align:center; margin:0; font-size:0.9em; color:#666; }
+.tooltip { visibility:hidden; background-color:#f57c00; color:#fff; text-align:center; border-radius:8px; padding:5px; position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:8px; font-size:0.85em; width:180px; }
+.card:hover .tooltip { visibility:visible; }
+.card button { display:block; margin:5px auto; padding:6px 12px; border:none; border-radius:10px; background:#f57c00; color:#fff; font-weight:bold; cursor:pointer; transition:0.3s; }
+.card button:hover { background:#e65100; }
+.quantity { display:flex; justify-content:center; align-items:center; gap:5px; margin-top:5px; }
+.quantity button { padding:2px 8px; font-weight:bold; background:#ffcc80; color:#f57c00; border:none; border-radius:5px; cursor:pointer; }
+.quantity input { width:40px; text-align:center; border:1px solid #f57c00; border-radius:5px; }
+#modal, #modalNuevoProducto { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); justify-content:center; align-items:center; z-index:1000; }
+#modalContent, #nuevoContent { background:#fff; border-radius:15px; padding:20px; max-width:400px; text-align:center; }
+#modalContent img, #nuevoContent img { width:100%; border-radius:10px; }
+#report { background:#fff; border-radius:15px; padding:15px; box-shadow:0 3px 10px rgba(0,0,0,0.1); margin:20px; text-align:center; }
+#report button { background:#f57c00; color:#fff; border:none; border-radius:10px; padding:10px 20px; cursor:pointer; font-weight:bold; margin-top:10px; }
+#report button:hover { background:#e65100; }
+</style>
+</head>
+<body>
+
+<header>PANADERIA</header>
+
+<h2>PANES</h2>
+<button onclick="abrirNuevoProducto('panes')">➕ NUEVO PRODUCTO</button>
+<div class="carousel" id="categoria-panes"></div>
+
+<h2>PASTELES</h2>
+<button onclick="abrirNuevoProducto('pasteles')">➕ NUEVO PRODUCTO</button>
+<div class="carousel" id="categoria-pasteles"></div>
+
+<h2>GALLETAS</h2>
+<button onclick="abrirNuevoProducto('galletas')">➕ NUEVO PRODUCTO</button>
+<div class="carousel" id="categoria-galletas"></div>
+
+<h2>BOLLOS</h2>
+<button onclick="abrirNuevoProducto('bollos')">➕ NUEVO PRODUCTO</button>
+<div class="carousel" id="categoria-bollos"></div>
+
+<div id="modal">
+  <div id="modalContent">
+    <h3 id="modalTitle"></h3>
+    <img id="modalImg" src="" alt="">
+    <p id="modalDesc"></p>
+    <button onclick="cerrarModal()">Cerrar</button>
+  </div>
+</div>
+
+<div id="modalNuevoProducto">
+  <div id="nuevoContent">
+    <h3>Agregar Producto</h3>
+    <input type="text" id="nuevo-nombre" placeholder="Nombre del producto" style="width:100%; margin-bottom:5px;">
+    <input type="number" id="nuevo-stock" placeholder="Unidades en stock" style="width:100%; margin-bottom:5px;">
+    <input type="number" id="nuevo-precio" placeholder="Precio" style="width:100%; margin-bottom:5px;">
+    <input type="text" id="nuevo-ingredientes" placeholder="Ingredientes" style="width:100%; margin-bottom:5px;">
+    <input type="text" id="nuevo-img" placeholder="URL Imagen" style="width:100%; margin-bottom:10px;">
+    <button onclick="agregarNuevoProducto()">AGREGAR</button>
+    <button onclick="cerrarNuevoProducto()">CANCELAR</button>
+  </div>
+</div>
+
+<div id="report">
+  <h2> REPORTE DE VENTAS Y STOCK ACABADO</h2>
+  <button onclick="generarPDF()">GENERAR PDF</button>
+</div>
+
+<script>
+let stock={}, vendidos={}, categorias={'panes':'categoria-panes','pasteles':'categoria-pasteles','galletas':'categoria-galletas','bollos':'categoria-bollos'}, idProducto=0;
+
+function abrirNuevoProducto(cat){document.getElementById('modalNuevoProducto').style.display='flex'; document.getElementById('modalNuevoProducto').dataset.categoria=cat;}
+function cerrarNuevoProducto(){document.getElementById('modalNuevoProducto').style.display='none';}
+function mostrarModal(nombre,ingredientes,img){document.getElementById('modalTitle').textContent=nombre; document.getElementById('modalDesc').textContent='Ingredientes: '+ingredientes; document.getElementById('modalImg').src=img; document.getElementById('modal').style.display='flex';}
+function cerrarModal(){document.getElementById('modal').style.display='none';}
+
+function agregarNuevoProducto(){
+  let categoria = document.getElementById('modalNuevoProducto').dataset.categoria;
+  let nombre = document.getElementById('nuevo-nombre').value;
+  let unidades = parseInt(document.getElementById('nuevo-stock').value);
+  let precio = parseFloat(document.getElementById('nuevo-precio').value);
+  let ingredientes = document.getElementById('nuevo-ingredientes').value;
+  let img = document.getElementById('nuevo-img').value;
+  if(!nombre||!unidades||!precio||!ingredientes||!img){alert('Todos los campos son obligatorios');return;}
+  
+  let pid = 'prod-'+idProducto++;
+  stock[pid]=unidades; vendidos[nombre]=0;
+  let cont = document.getElementById(categorias[categoria]);
+  let card = document.createElement('div'); card.className='card'; card.id=pid;
+  card.innerHTML=`
+    <img src="${img}" alt="${nombre}" onclick="mostrarModal('${nombre}','${ingredientes}','${img}')">
+    <div class="tooltip">Ingredientes: ${ingredientes}</div>
+    <h4>${nombre}</h4>
+    <p class="price">Bs ${precio}</p>
+    <p class="stock" id="stock-${pid}">Stock: ${unidades}</p>
+    <div class="quantity">
+      <button onclick="modificarCantidad(event,'${pid}',-1)">-</button>
+      <input type="number" id="input-${pid}" value="1" min="1">
+      <button onclick="modificarCantidad(event,'${pid}',1)">+</button>
+    </div>
+    <button id="btn-${pid}" onclick="agregarProducto(event,'${nombre}',${precio},'${pid}')">Agregar</button>
+    <button onclick="editarProducto('${pid}')">Editar</button>
+    <button onclick="eliminarProducto('${pid}')">Eliminar</button>
+  `;
+  cont.appendChild(card);
+  cerrarNuevoProducto();
+}
+
+function modificarCantidad(event,id,delta){
+  event.stopPropagation();
+  let input=document.getElementById('input-'+id);
+  let val=parseInt(input.value)+delta;
+  if(val<1) val=1;
+  if(val>stock[id]) val=stock[id];
+  input.value=val;
+}
+function agregarProducto(event,nombre,precio,id){
+  event.stopPropagation();
+  let cantidad=parseInt(document.getElementById('input-'+id).value);
+  if(stock[id]>=cantidad){
+    stock[id]-=cantidad;
+    vendidos[nombre]=vendidos[nombre]?vendidos[nombre]+cantidad:cantidad;
+    document.getElementById('stock-'+id).textContent = stock[id]>0?'Stock: '+stock[id]:'Agotado';
+    if(stock[id]===0){document.getElementById('btn-'+id).disabled=true;document.getElementById('btn-'+id).textContent='Agotado';}
+  }else{alert('No hay suficiente stock disponible.'); return;}
+}
+function eliminarProducto(pid){if(confirm('¿Desea eliminar este producto?')){document.getElementById(pid).remove(); delete stock[pid];}}
+function editarProducto(pid){
+  let card=document.getElementById(pid);
+  let nombre=prompt('Nuevo nombre:', card.querySelector('h4').textContent);
+  let precio=parseFloat(prompt('Nuevo precio:', parseFloat(card.querySelector('.price').textContent.replace('Bs ','') )));
+  let unidades=parseInt(prompt('Nuevo stock:', stock[pid]));
+  let ingredientes=prompt('Nuevos ingredientes:', card.querySelector('.tooltip').textContent.replace('Ingredientes: ',''));
+  if(!nombre||!precio||!unidades||!ingredientes) return;
+  card.querySelector('h4').textContent=nombre;
+  card.querySelector('.price').textContent='Bs '+precio;
+  card.querySelector('.tooltip').textContent='Ingredientes: '+ingredientes;
+  stock[pid]=unidades;
+  card.querySelector('.stock').textContent='Stock: '+unidades;
+}
+
+function generarPDF(){
+  const { jsPDF } = window.jspdf; const doc = new jsPDF();
+  doc.setFontSize(16); doc.text("PANADERIA", 20, 20);
+  doc.setFontSize(14); doc.text("Reporte de Ventas", 20, 30);
+  let y=40;
+  for(let p in vendidos){doc.text(`${p} - Vendido: ${vendidos[p]}`,20,y); y+=10;}
+  doc.text("Productos Agotados:",20,y); y+=10;
+  for(let p in stock){if(stock[p]===0){doc.text(`- ${p}`,20,y);y+=10;}}
+  doc.save('reporte_panaderia.pdf');
+}
+
+function cargarIniciales(){
+  let iniciales=[
+    {cat:'panes',nombre:'PAN PACEÑO',stock:100,precio:12,img:'004.jpg',ing:'Harina, Levadura, manteca, levadura, sal'},
+    {cat:'panes',nombre:'PAN DE GUERRA',stock:80,precio:10,img:'003.jpg',ing:'Harina de trigo, agua, levadura, sal'},
+    {cat:'panes',nombre:'CROISSANT',stock:60,precio:15,img:'002.jpg',ing:'Harina, Trigo, Sal, Azucar, Leche, Levadura Fresca, Aceite, Huevos'},
+    {cat:'panes',nombre:'PAN MOLDE',stock:50,precio:14,img:'001.jpg',ing:'Harina, agua, levadura, sal, azúcar, mantequilla'},
+    {cat:'pasteles',nombre:'PASTEL DE CHOCOLOATE',stock:50,precio:50,img:'006.jpg',ing:'Harina, cacao, mantequilla, huevos, azúcar'},
+    {cat:'pasteles',nombre:'PASTEL DE MANGO',stock:60,precio:45,img:'005.jpg',ing:'Ha rina, mantequilla, huevos, Azúcar, Esencia de vainilla, Polvo para hornear, Mango fresco, Crema batida'},
+    {cat:'pasteles',nombre:'PASTEL DE CUMPLEAÑOS',stock:40,precio:55,img:'008.jpg',ing:'Harina, leche, mantequilla, huevos, azúcar, Esencia de vainilla, Polvo para hornear, Mermelada'},
+    {cat:'pasteles',nombre:'PASTEL DE CAPA ARCOIRIS',stock:30,precio:60,img:'007.jpg',ing:'Harina, leche, aceite, huevos, azúcar, Esencia de vainilla, Polvo para hornear, Colorantes alimentarios, Sal, Crema'}
+  ];
+  iniciales.forEach(p=>{document.getElementById('modalNuevoProducto').dataset.categoria=p.cat; document.getElementById('nuevo-nombre').value=p.nombre; document.getElementById('nuevo-stock').value=p.stock; document.getElementById('nuevo-precio').value=p.precio; document.getElementById('nuevo-ingredientes').value=p.ing; document.getElementById('nuevo-img').value=p.img; agregarNuevoProducto();});
+}
+cargarIniciales();
+</script>
+
+</body>
+</html>
